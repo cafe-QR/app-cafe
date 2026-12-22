@@ -1,0 +1,583 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null &&
+        request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Strict owner-only admin authorization: verified owner email OR pinned owner UID.
+    // Nobody else can read, claim, or access the admin panel or admin collections.
+    function isAdmin() {
+      return isSignedIn() && (
+        (
+          request.auth.token.email_verified == true &&
+          request.auth.token.email == 'codingandstuff235@gmail.com'
+        ) ||
+        request.auth.uid == 'pj1HWy6FuYPlP4AZPzOVlT3lFnO2'
+      );
+    }
+
+    function isCafeOwner(cafeId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/cafes/$(cafeId)) &&
+        get(/databases/$(database)/documents/cafes/$(cafeId)).data.ownerId == request.auth.uid;
+    }
+
+    function isCafeOwnerAfter(cafeId) {
+      return isSignedIn() &&
+        existsAfter(/databases/$(database)/documents/cafes/$(cafeId)) &&
+        getAfter(/databases/$(database)/documents/cafes/$(cafeId)).data.ownerId == request.auth.uid;
+    }
+
+    function isCafeSubscriptionActive(cafeId) {
+      let cafe = get(/databases/$(database)/documents/cafes/$(cafeId)).data;
+      return cafe.subscriptionStatus == 'active' &&
+        cafe.subscriptionExpiresAt > request.time;
+    }
+
+    function isValidCafe(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'tagline', 'address', 'phone', 'gstRate',
+          'acceptingOrders', 'subscriptionStatus', 'subscriptionPlan',
+          'subscriptionExpiresAt', 'nextOrderNumber', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'tagline', 'address', 'phone', 'gstRate',
+          'acceptingOrders', 'subscriptionStatus', 'subscriptionPlan',
+          'subscriptionExpiresAt', 'nextOrderNumber', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.tagline is string && data.tagline.size() <= 140 &&
+        data.address is string && data.address.size() <= 200 &&
+        data.phone is string && data.phone.size() <= 24 &&
+        (data.gstRate is int || data.gstRate is float) && data.gstRate >= 0 && data.gstRate <= 28 &&
+        data.acceptingOrders is bool &&
+        data.subscriptionStatus in ['unpaid', 'active', 'expired'] &&
+        data.subscriptionPlan in ['none', 'standard_2000', 'growth_2500', 'pro_3000'] &&
+        data.subscriptionExpiresAt is timestamp &&
+        (data.nextOrderNumber is int || data.nextOrderNumber is float) && data.nextOrderNumber >= 1 && data.nextOrderNumber <= 10000000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCafePrivate(data) {
+      return data.keys().hasAll([
+          'ownerId', 'ownerEmail', 'gstNumber', 'cafeUpiId',
+          'printerWidth', 'billFooterNote', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'ownerEmail', 'gstNumber', 'cafeUpiId',
+          'printerWidth', 'billFooterNote', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerEmail is string && data.ownerEmail.size() <= 160 &&
+        data.gstNumber is string && data.gstNumber.size() <= 24 &&
+        data.cafeUpiId is string && data.cafeUpiId.size() <= 80 &&
+        data.printerWidth in ['58mm', '80mm'] &&
+        data.billFooterNote is string && data.billFooterNote.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMenuImage(url) {
+      return url is string &&
+        url.size() <= 180000 &&
+        (
+          url == '' ||
+          url.matches('^https://[^\\s]+$') ||
+          url.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        );
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'category', 'description', 'price',
+          'isVeg', 'available', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'category', 'description', 'price',
+          'isVeg', 'available', 'imageUrl', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.description is string && data.description.size() <= 180 &&
+        (data.price is int || data.price is float) && data.price >= 1 && data.price <= 50000 &&
+        data.isVeg is bool &&
+        data.available is bool &&
+        (!('imageUrl' in data) || isValidMenuImage(data.imageUrl)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItemFirst(item) {
+      return item is map &&
+        item.keys().hasAll(['name', 'qty', 'price']) &&
+        item.keys().hasOnly(['itemId', 'name', 'qty', 'price', 'notes']) &&
+        item.name is string && item.name.size() >= 1 && item.name.size() <= 80 &&
+        (item.qty is int || item.qty is float) && item.qty >= 1 && item.qty <= 99 &&
+        (item.price is int || item.price is float) && item.price >= 0 && item.price <= 50000;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'cafeId', 'ownerId', 'orderNumber', 'source', 'orderType',
+          'tableOrRef', 'customerName', 'customerPhone', 'notes', 'items',
+          'subtotal', 'discount', 'gstRate', 'gstAmount', 'total',
+          'status', 'paymentMode', 'paymentStatus', 'kotPrinted', 'billPrinted',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'cafeId', 'ownerId', 'orderNumber', 'source', 'orderType',
+          'tableOrRef', 'customerName', 'customerPhone', 'notes', 'items',
+          'subtotal', 'discount', 'gstRate', 'gstAmount', 'total',
+          'status', 'paymentMode', 'paymentStatus', 'kotPrinted', 'billPrinted',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.cafeId) &&
+        isValidId(data.ownerId) &&
+        (data.orderNumber is int || data.orderNumber is float) && data.orderNumber >= 1 && data.orderNumber <= 10000000 &&
+        data.source in ['website', 'pos'] &&
+        data.orderType in ['dine_in', 'takeaway', 'delivery'] &&
+        data.tableOrRef is string && data.tableOrRef.size() <= 40 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+        data.customerPhone is string && data.customerPhone.size() <= 24 &&
+        data.notes is string && data.notes.size() <= 240 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 30 &&
+        isValidOrderItemFirst(data.items[0]) &&
+        (data.subtotal is int || data.subtotal is float) && data.subtotal >= 0 && data.subtotal <= 500000 &&
+        (data.discount is int || data.discount is float) && data.discount >= 0 && data.discount <= 500000 &&
+        (data.gstRate is int || data.gstRate is float) && data.gstRate >= 0 && data.gstRate <= 28 &&
+        (data.gstAmount is int || data.gstAmount is float) && data.gstAmount >= 0 && data.gstAmount <= 200000 &&
+        (data.total is int || data.total is float) && data.total >= 0 && data.total <= 700000 &&
+        data.status in ['new', 'preparing', 'ready', 'completed', 'cancelled'] &&
+        data.paymentMode in ['upi', 'cash', 'card', 'pending'] &&
+        data.paymentStatus in ['unpaid', 'paid'] &&
+        data.kotPrinted is bool &&
+        data.billPrinted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentRequest(data) {
+      return data.keys().hasAll([
+          'cafeId', 'cafeName', 'ownerId', 'ownerEmail', 'plan', 'amount',
+          'upiRecipient', 'utr', 'payerNote', 'status', 'reviewNote',
+          'reviewedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'cafeId', 'cafeName', 'ownerId', 'ownerEmail', 'plan', 'amount',
+          'upiRecipient', 'utr', 'payerNote', 'status', 'reviewNote',
+          'reviewedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.cafeId) &&
+        data.cafeName is string && data.cafeName.size() >= 1 && data.cafeName.size() <= 80 &&
+        isValidId(data.ownerId) &&
+        data.ownerEmail is string && data.ownerEmail.size() <= 160 &&
+        data.plan in ['standard_2000', 'growth_2500', 'pro_3000'] &&
+        (
+          (data.plan == 'standard_2000' && data.amount == 2000) ||
+          (data.plan == 'growth_2500' && data.amount == 2500) ||
+          (data.plan == 'pro_3000' && data.amount == 3000)
+        ) &&
+        data.upiRecipient == '8319070231@fam' &&
+        data.utr is string && data.utr.size() >= 6 && data.utr.size() <= 24 && data.utr.matches('^[a-zA-Z0-9]+$') &&
+        data.payerNote is string && data.payerNote.size() <= 160 &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.reviewNote is string && data.reviewNote.size() <= 200 &&
+        data.reviewedBy is string && data.reviewedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAppRelease(data) {
+      return data.keys().hasAll([
+          'apkUrl', 'version', 'fileSize', 'releaseNotes', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'apkUrl', 'version', 'fileSize', 'releaseNotes', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.apkUrl is string && data.apkUrl.size() <= 500 &&
+        (data.apkUrl == '' || data.apkUrl.matches('^https://[^\\s]+$')) &&
+        data.version is string && data.version.size() <= 32 &&
+        data.fileSize is string && data.fileSize.size() <= 24 &&
+        data.releaseNotes is string && data.releaseNotes.size() <= 240 &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    // Admin metadata locked exclusively to the verified app owner
+    match /meta/admin_lock {
+      allow get: if isAdmin();
+      allow create, update, list, delete: if false;
+    }
+
+    // Android APK release link & metadata (readable by signed-in cafe owners; admin-only write)
+    match /meta/app_release {
+      allow get: if isSignedIn();
+      allow list, delete: if false;
+      allow create, update: if isAdmin() &&
+        isValidAppRelease(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+    }
+
+    // Admins collection locked exclusively to the verified app owner
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isAdmin();
+      allow create, update, list, delete: if false;
+    }
+
+    // Cafes collection (public single-doc get for customer ordering storefront; scoped list)
+    match /cafes/{cafeId} {
+      allow get: if isValidId(cafeId);
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(cafeId) &&
+        isSignedIn() &&
+        isValidCafe(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() || (
+            incoming().subscriptionStatus == 'unpaid' &&
+            incoming().subscriptionPlan == 'none' &&
+            incoming().subscriptionExpiresAt == request.time
+          )
+        );
+
+      allow update: if isValidId(cafeId) &&
+        isSignedIn() &&
+        isValidCafe(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Tier 1: Admin can activate/extend subscription or update fields
+          isAdmin() ||
+          // Tier 2: Owner updates storefront info (cannot touch subscription fields)
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'tagline', 'address', 'phone', 'gstRate', 'acceptingOrders', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2: Owner increments order number atomically during POS order creation
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().nextOrderNumber == existing().nextOrderNumber + 1 &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['nextOrderNumber', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(cafeId) && isAdmin();
+
+      // Private cafe settings (PII & billing isolated from public storefront)
+      match /private/{docId} {
+        allow get: if isValidId(cafeId) && isValidId(docId) && isSignedIn() && (
+          (resource != null && resource.data.ownerId == request.auth.uid) ||
+          isCafeOwner(cafeId) ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (
+          existing().ownerId == request.auth.uid ||
+          isCafeOwner(cafeId) ||
+          isAdmin()
+        );
+
+        allow create: if isValidId(cafeId) && isValidId(docId) &&
+          isSignedIn() &&
+          isValidCafePrivate(incoming()) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (isCafeOwnerAfter(cafeId) || isAdmin());
+
+        allow update: if isValidId(cafeId) && isValidId(docId) &&
+          isSignedIn() &&
+          isValidCafePrivate(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              existing().ownerId == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'gstNumber', 'cafeUpiId', 'printerWidth', 'billFooterNote', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(cafeId) && isValidId(docId) && isAdmin();
+      }
+
+      // Counter app preferences & Website Sync configuration (owner/admin only)
+      match /settings/{docId} {
+        allow get: if isValidId(cafeId) && isValidId(docId) && isSignedIn() && (
+          (resource != null && resource.data.ownerId == request.auth.uid) ||
+          isCafeOwner(cafeId) ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isCafeOwner(cafeId) || isAdmin());
+        allow create: if isValidId(cafeId) && isValidId(docId) &&
+          isSignedIn() &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().keys().hasAll(['ownerId', 'themeColor', 'websiteUrl', 'websiteSyncEnabled', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'ownerId', 'themeColor', 'websiteUrl', 'websiteSyncEnabled',
+            'websiteSyncMenu', 'websiteSyncOrders', 'websiteSyncQr',
+            'lastSyncStatus', 'printerName', 'printerConnected', 'updatedAt'
+          ]) &&
+          incoming().themeColor is string && incoming().themeColor.size() <= 32 &&
+          incoming().websiteUrl is string && incoming().websiteUrl.size() <= 200 &&
+          incoming().websiteSyncEnabled is bool &&
+          incoming().updatedAt == request.time &&
+          (isCafeOwner(cafeId) || isAdmin());
+        allow update: if isValidId(cafeId) && isValidId(docId) &&
+          isSignedIn() &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().keys().hasOnly([
+            'ownerId', 'themeColor', 'websiteUrl', 'websiteSyncEnabled',
+            'websiteSyncMenu', 'websiteSyncOrders', 'websiteSyncQr',
+            'lastSyncStatus', 'printerName', 'printerConnected', 'updatedAt'
+          ]) &&
+          incoming().themeColor is string && incoming().themeColor.size() <= 32 &&
+          incoming().websiteUrl is string && incoming().websiteUrl.size() <= 200 &&
+          incoming().websiteSyncEnabled is bool &&
+          incoming().updatedAt == request.time &&
+          (existing().ownerId == request.auth.uid || isAdmin());
+        allow delete: if isValidId(cafeId) && isValidId(docId) && isAdmin();
+      }
+
+      // Inventory stock items (owner/admin only)
+      match /inventory/{itemId} {
+        allow get: if isValidId(cafeId) && isValidId(itemId) && isSignedIn() && (
+          (resource != null && resource.data.ownerId == request.auth.uid) ||
+          isCafeOwner(cafeId) ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isCafeOwner(cafeId) || isAdmin());
+        allow create, update: if isValidId(cafeId) && isValidId(itemId) &&
+          isSignedIn() &&
+          incoming().keys().hasAll(['ownerId', 'name', 'unit', 'stock', 'minStock', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'name', 'unit', 'stock', 'minStock', 'costPerUnit', 'updatedAt']) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 80 &&
+          incoming().unit is string && incoming().unit.size() >= 1 && incoming().unit.size() <= 24 &&
+          (incoming().stock is int || incoming().stock is float) && incoming().stock >= 0 && incoming().stock <= 1000000 &&
+          (incoming().minStock is int || incoming().minStock is float) && incoming().minStock >= 0 && incoming().minStock <= 1000000 &&
+          incoming().updatedAt == request.time &&
+          (isCafeOwner(cafeId) || isAdmin());
+        allow delete: if isValidId(cafeId) && isValidId(itemId) && (isCafeOwner(cafeId) || isAdmin());
+      }
+
+      // Tables & floor layout (owner/admin only)
+      match /tables/{tableId} {
+        allow get: if isValidId(cafeId) && isValidId(tableId) && isSignedIn() && (
+          (resource != null && resource.data.ownerId == request.auth.uid) ||
+          isCafeOwner(cafeId) ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isCafeOwner(cafeId) || isAdmin());
+        allow create, update: if isValidId(cafeId) && isValidId(tableId) &&
+          isSignedIn() &&
+          incoming().keys().hasAll(['ownerId', 'label', 'seats', 'status', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'label', 'seats', 'status', 'zone', 'updatedAt']) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().label is string && incoming().label.size() >= 1 && incoming().label.size() <= 32 &&
+          (incoming().seats is int || incoming().seats is float) && incoming().seats >= 1 && incoming().seats <= 30 &&
+          incoming().status in ['available', 'occupied', 'reserved'] &&
+          incoming().updatedAt == request.time &&
+          (isCafeOwner(cafeId) || isAdmin());
+        allow delete: if isValidId(cafeId) && isValidId(tableId) && (isCafeOwner(cafeId) || isAdmin());
+      }
+
+      // Staff members (owner/admin only)
+      match /staff/{staffId} {
+        allow get: if isValidId(cafeId) && isValidId(staffId) && isSignedIn() && (
+          (resource != null && resource.data.ownerId == request.auth.uid) ||
+          isCafeOwner(cafeId) ||
+          isAdmin()
+        );
+        allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isCafeOwner(cafeId) || isAdmin());
+        allow create, update: if isValidId(cafeId) && isValidId(staffId) &&
+          isSignedIn() &&
+          incoming().keys().hasAll(['ownerId', 'name', 'role', 'pin', 'active', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'name', 'role', 'pin', 'active', 'updatedAt']) &&
+          incoming().ownerId == request.auth.uid &&
+          incoming().name is string && incoming().name.size() >= 1 && incoming().name.size() <= 60 &&
+          incoming().role in ['manager', 'cashier', 'kitchen', 'server'] &&
+          incoming().pin is string && incoming().pin.size() >= 4 && incoming().pin.size() <= 8 &&
+          incoming().active is bool &&
+          incoming().updatedAt == request.time &&
+          (isCafeOwner(cafeId) || isAdmin());
+        allow delete: if isValidId(cafeId) && isValidId(staffId) && (isCafeOwner(cafeId) || isAdmin());
+      }
+
+      // Menu items (public read for storefront customers; owner/admin write)
+      match /menu/{itemId} {
+        allow get: if isValidId(cafeId) && isValidId(itemId);
+        allow list: if true;
+
+        allow create: if isValidId(cafeId) && isValidId(itemId) &&
+          isSignedIn() &&
+          isValidMenuItem(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (incoming().ownerId == request.auth.uid && isCafeOwner(cafeId))
+          );
+
+        allow update: if isValidId(cafeId) && isValidId(itemId) &&
+          isSignedIn() &&
+          isValidMenuItem(incoming()) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              existing().ownerId == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'category', 'description', 'price', 'isVeg', 'available', 'imageUrl', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isValidId(cafeId) && isValidId(itemId) && (isCafeOwner(cafeId) || isAdmin());
+      }
+
+      // Orders (owner/admin read & manage; website customers may create valid orders when cafe is active)
+      match /orders/{orderId} {
+        allow get: if isValidId(cafeId) && isValidId(orderId) &&
+          isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+        allow create: if isValidId(cafeId) && isValidId(orderId) &&
+          isValidOrder(incoming()) &&
+          incoming().cafeId == cafeId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/cafes/$(cafeId)) &&
+          incoming().ownerId == get(/databases/$(database)/documents/cafes/$(cafeId)).data.ownerId &&
+          (
+            // Cafe owner POS / sample order entry (requires active subscription or admin)
+            (
+              isSignedIn() &&
+              (
+                isAdmin() ||
+                (
+                  incoming().ownerId == request.auth.uid &&
+                  isCafeSubscriptionActive(cafeId)
+                )
+              )
+            ) ||
+            // Public customer placing an online website order (active subscription & accepting orders required)
+            (
+              incoming().source == 'website' &&
+              incoming().status == 'new' &&
+              incoming().paymentStatus == 'unpaid' &&
+              incoming().kotPrinted == false &&
+              incoming().billPrinted == false &&
+              get(/databases/$(database)/documents/cafes/$(cafeId)).data.acceptingOrders == true &&
+              isCafeSubscriptionActive(cafeId)
+            )
+          );
+
+        allow update: if isValidId(cafeId) && isValidId(orderId) &&
+          isSignedIn() &&
+          isValidOrder(incoming()) &&
+          incoming().cafeId == existing().cafeId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().orderNumber == existing().orderNumber &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              existing().ownerId == request.auth.uid &&
+              isCafeSubscriptionActive(cafeId) &&
+              (
+                // Action: Allow reprinting flags (true only) even after order completion
+                (incoming().kotPrinted == true && incoming().diff(existing()).affectedKeys().hasOnly(['kotPrinted', 'updatedAt'])) ||
+                (incoming().billPrinted == true && incoming().diff(existing()).affectedKeys().hasOnly(['billPrinted', 'updatedAt'])) ||
+                // Non-terminal order state transitions
+                (
+                  !(existing().status in ['completed', 'cancelled']) &&
+                  (
+                    incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+                    incoming().diff(existing()).affectedKeys().hasOnly(['paymentMode', 'paymentStatus', 'updatedAt']) ||
+                    incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentMode', 'paymentStatus', 'updatedAt'])
+                  )
+                )
+              )
+            )
+          );
+
+        allow delete: if isValidId(cafeId) && isValidId(orderId) && isAdmin();
+      }
+    }
+
+    // Payment Requests (UPI UTR submissions for yearly access)
+    match /paymentRequests/{requestId} {
+      allow get: if isValidId(requestId) &&
+        isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(requestId) &&
+        isSignedIn() &&
+        isValidPaymentRequest(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().reviewNote == '' &&
+        incoming().reviewedBy == '' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isCafeOwner(incoming().cafeId);
+
+      allow update: if isValidId(requestId) &&
+        isAdmin() &&
+        isValidPaymentRequest(incoming()) &&
+        existing().status == 'pending' &&
+        incoming().cafeId == existing().cafeId &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().plan == existing().plan &&
+        incoming().amount == existing().amount &&
+        incoming().upiRecipient == existing().upiRecipient &&
+        incoming().utr == existing().utr &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().status in ['approved', 'rejected'] &&
+        incoming().reviewedBy == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'reviewNote', 'reviewedBy', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

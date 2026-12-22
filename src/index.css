@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --bg-canvas: #FAF5EE;
+  --bg-surface: #FFFFFF;
+  --bg-sidebar: #2B1810;
+  --bg-sidebar-hover: #3D2418;
+  --ink: #241610;
+  --ink-muted: #6E584B;
+  --border-warm: #E8DDD0;
+  /* Dynamic theme accent (updated live from Settings > Theme Colour) */
+  --accent: #C8641F;
+  --accent-hover: #A95216;
+  --accent-soft: #FBEFE5;
+  --accent-text: #8F420F;
+}
+
+@layer base {
+  html, body {
+    font-family: var(--font-sans);
+    background-color: var(--bg-canvas);
+    color: var(--ink);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Clean scrollbar hiding for horizontal category strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-up {
+  animation: slideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Thermal receipt printing rules (58mm and 80mm) */
+@media print {
+  @page {
+    margin: 0;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #thermal-print-target,
+  #thermal-print-target * {
+    visibility: visible !important;
+  }
+
+  #thermal-print-target {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    margin: 0 !important;
+    padding: 4mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-family: "JetBrains Mono", ui-monospace, monospace !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+  }
+
+  #thermal-print-target[data-paper="58mm"] {
+    width: 58mm !important;
+  }
+
+  #thermal-print-target[data-paper="80mm"] {
+    width: 80mm !important;
+  }
+}

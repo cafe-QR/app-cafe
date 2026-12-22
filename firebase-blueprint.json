@@ -1,0 +1,304 @@
+{
+  "entities": {
+    "Cafe": {
+      "title": "Cafe",
+      "description": "Public storefront and subscription metadata for a cafe tenant.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 140 },
+        "address": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "gstRate": { "type": "number", "description": "GST percentage 0 to 28" },
+        "acceptingOrders": { "type": "boolean" },
+        "subscriptionStatus": { "type": "string", "enum": ["unpaid", "active", "expired"] },
+        "subscriptionPlan": { "type": "string", "enum": ["none", "standard_2000", "growth_2500", "pro_3000"] },
+        "subscriptionExpiresAt": { "type": "string", "format": "date-time" },
+        "nextOrderNumber": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "tagline",
+        "address",
+        "phone",
+        "gstRate",
+        "acceptingOrders",
+        "subscriptionStatus",
+        "subscriptionPlan",
+        "subscriptionExpiresAt",
+        "nextOrderNumber",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CafePrivate": {
+      "title": "CafePrivate",
+      "description": "Private cafe billing, printer, and owner contact details.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "maxLength": 160 },
+        "gstNumber": { "type": "string", "maxLength": 24 },
+        "cafeUpiId": { "type": "string", "maxLength": 80 },
+        "printerWidth": { "type": "string", "enum": ["58mm", "80mm"] },
+        "billFooterNote": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "ownerEmail",
+        "gstNumber",
+        "cafeUpiId",
+        "printerWidth",
+        "billFooterNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Menu item displayed on the cafe POS and online ordering storefront.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 180 },
+        "price": { "type": "number" },
+        "isVeg": { "type": "boolean" },
+        "available": { "type": "boolean" },
+        "imageUrl": { "type": "string", "maxLength": 180000, "description": "Optional HTTPS URL or compressed base64 JPEG/PNG/WebP data URL" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "category", "description", "price", "isVeg", "available", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Website or POS order belonging to a cafe with embedded compact item snapshots.",
+      "type": "object",
+      "properties": {
+        "cafeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "orderNumber": { "type": "number" },
+        "source": { "type": "string", "enum": ["website", "pos"] },
+        "orderType": { "type": "string", "enum": ["dine_in", "takeaway", "delivery"] },
+        "tableOrRef": { "type": "string", "maxLength": 40 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "customerPhone": { "type": "string", "maxLength": 24 },
+        "notes": { "type": "string", "maxLength": 240 },
+        "items": { "type": "array", "description": "Up to 30 compact line items" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "gstRate": { "type": "number" },
+        "gstAmount": { "type": "number" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["new", "preparing", "ready", "completed", "cancelled"] },
+        "paymentMode": { "type": "string", "enum": ["upi", "cash", "card", "pending"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "paid"] },
+        "kotPrinted": { "type": "boolean" },
+        "billPrinted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "cafeId",
+        "ownerId",
+        "orderNumber",
+        "source",
+        "orderType",
+        "tableOrRef",
+        "customerName",
+        "customerPhone",
+        "notes",
+        "items",
+        "subtotal",
+        "discount",
+        "gstRate",
+        "gstAmount",
+        "total",
+        "status",
+        "paymentMode",
+        "paymentStatus",
+        "kotPrinted",
+        "billPrinted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "Yearly UPI subscription payment submission awaiting admin verification.",
+      "type": "object",
+      "properties": {
+        "cafeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "cafeName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "maxLength": 160 },
+        "plan": { "type": "string", "enum": ["standard_2000", "growth_2500", "pro_3000"] },
+        "amount": { "type": "number" },
+        "upiRecipient": { "type": "string", "maxLength": 64 },
+        "utr": { "type": "string", "minLength": 6, "maxLength": 24, "pattern": "^[a-zA-Z0-9]+$" },
+        "payerNote": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewNote": { "type": "string", "maxLength": 200 },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "cafeId",
+        "cafeName",
+        "ownerId",
+        "ownerEmail",
+        "plan",
+        "amount",
+        "upiRecipient",
+        "utr",
+        "payerNote",
+        "status",
+        "reviewNote",
+        "reviewedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Allowlisted admin UID marker document.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "CafeAppSettings": {
+      "title": "CafeAppSettings",
+      "description": "Cafe-QR theme, website connection sync toggles, and printer status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "themeColor": { "type": "string", "enum": ["caramel", "forest", "amber", "slate", "charcoal"] },
+        "websiteUrl": { "type": "string", "maxLength": 200 },
+        "websiteSyncEnabled": { "type": "boolean" },
+        "websiteSyncMenu": { "type": "boolean" },
+        "websiteSyncOrders": { "type": "boolean" },
+        "websiteSyncQr": { "type": "boolean" },
+        "lastSyncStatus": { "type": "string", "maxLength": 120 },
+        "printerName": { "type": "string", "maxLength": 80 },
+        "printerConnected": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "themeColor", "websiteUrl", "websiteSyncEnabled", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Cafe kitchen ingredient or packaging stock item.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "stock": { "type": "number" },
+        "minStock": { "type": "number" },
+        "costPerUnit": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "unit", "stock", "minStock", "updatedAt"]
+    },
+    "CafeTable": {
+      "title": "CafeTable",
+      "description": "Dine-in table layout item for a cafe.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "label": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "seats": { "type": "number" },
+        "status": { "type": "string", "enum": ["available", "occupied", "reserved"] },
+        "zone": { "type": "string", "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "label", "seats", "status", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Staff account profile and numeric counter PIN.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["manager", "cashier", "kitchen", "server"] },
+        "pin": { "type": "string", "maxLength": 12 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "role", "pin", "active", "updatedAt"]
+    },
+    "AppRelease": {
+      "title": "AppRelease",
+      "description": "Admin-managed Android APK download link and release metadata.",
+      "type": "object",
+      "properties": {
+        "apkUrl": { "type": "string", "maxLength": 500, "pattern": "^$|^https://[^\\s]+$", "description": "Empty when unpublished or hosted HTTPS APK download URL" },
+        "version": { "type": "string", "maxLength": 32 },
+        "fileSize": { "type": "string", "maxLength": 24 },
+        "releaseNotes": { "type": "string", "maxLength": 240 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["apkUrl", "version", "fileSize", "releaseNotes", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/cafes/{cafeId}": {
+      "schema": { "$ref": "#/entities/Cafe" },
+      "description": "Cafe storefront details and subscription validity."
+    },
+    "/cafes/{cafeId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/CafePrivate" },
+      "description": "Private cafe billing, email, GSTIN, and printer config."
+    },
+    "/cafes/{cafeId}/settings/{docId}": {
+      "schema": { "$ref": "#/entities/CafeAppSettings" },
+      "description": "Cafe-QR app theme, website connection sync settings, and printer state."
+    },
+    "/cafes/{cafeId}/menu/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Cafe menu catalog items."
+    },
+    "/cafes/{cafeId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Live website and POS orders for a cafe."
+    },
+    "/cafes/{cafeId}/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Kitchen inventory stock items."
+    },
+    "/cafes/{cafeId}/tables/{tableId}": {
+      "schema": { "$ref": "#/entities/CafeTable" },
+      "description": "Floor map tables and seating capacities."
+    },
+    "/cafes/{cafeId}/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Staff roles and counter PIN records."
+    },
+    "/paymentRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/PaymentRequest" },
+      "description": "Yearly UPI payment UTR submissions verified by owner admin."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Optional additional admin UID records."
+    },
+    "/meta/app_release": {
+      "schema": { "$ref": "#/entities/AppRelease" },
+      "description": "Admin-managed Android APK download URL and version details."
+    }
+  }
+}

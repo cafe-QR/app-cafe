@@ -1,0 +1,6 @@
+{
+  "name": "Cafe-QR",
+  "description": "Staff and counter POS app for cafes with live website sync, QR management, thermal bill & KOT printing, inventory, customers, and sales reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
