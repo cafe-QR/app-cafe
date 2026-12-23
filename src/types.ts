@@ -2,6 +2,12 @@ import { Timestamp } from 'firebase/firestore';
 import cafeHeroCounterImg from './assets/images/cafe_hero_counter_1797943816851.jpg';
 import cafeMenuCoffeeImg from './assets/images/cafe_menu_coffee_1797943818413.jpg';
 import cafeMenuFoodImg from './assets/images/cafe_menu_food_1797943816751.jpg';
+import menuColdCoffeeImg from './assets/images/menu_cold_coffee_1798014955492.jpg';
+import menuPizzaImg from './assets/images/menu_margherita_pizza_1798014957148.jpg';
+import menuBurgerImg from './assets/images/menu_veg_burger_1798014953639.jpg';
+import menuFriesImg from './assets/images/menu_periperi_fries_1798014957542.jpg';
+import menuDessertImg from './assets/images/menu_choco_lava_cake_1798014957740.jpg';
+import menuBakeryImg from './assets/images/menu_bakery_croissant_1798014957587.jpg';
 
 export const HERO_IMAGE_URL = cafeHeroCounterImg;
 export const COFFEE_IMAGE_URL = cafeMenuCoffeeImg;
@@ -503,23 +509,85 @@ export function getMenuPhoto(item: Pick<MenuItem, 'name' | 'category' | 'imageUr
   if (isSafeImageUrl(item.imageUrl)) {
     return item.imageUrl!.trim();
   }
-  const text = `${item.category} ${item.name}`.toLowerCase();
+  const name = item.name.toLowerCase();
+  const cat = item.category.toLowerCase();
+  const text = `${cat} ${name}`;
+
+  if (
+    name.includes('cold coffee') ||
+    name.includes('frappe') ||
+    name.includes('iced') ||
+    name.includes('shake') ||
+    name.includes('smoothie') ||
+    name.includes('mojito') ||
+    name.includes('cooler') ||
+    name.includes('oreo') ||
+    cat.includes('shake') ||
+    cat.includes('cold drink')
+  ) {
+    return menuColdCoffeeImg;
+  }
+
+  if (text.includes('pizza') || text.includes('margherita') || text.includes('farmhouse') || text.includes('pepperoni')) {
+    return menuPizzaImg;
+  }
+
+  if (text.includes('burger') || text.includes('patty') || text.includes('slider')) {
+    return menuBurgerImg;
+  }
+
+  if (
+    name.includes('fries') ||
+    name.includes('peri peri') ||
+    name.includes('wedges') ||
+    name.includes('nachos') ||
+    name.includes('nugget') ||
+    cat.includes('snack')
+  ) {
+    return menuFriesImg;
+  }
+
+  if (
+    name.includes('lava') ||
+    name.includes('cake') ||
+    name.includes('brownie') ||
+    name.includes('muffin') ||
+    name.includes('cookie') ||
+    name.includes('tiramisu') ||
+    name.includes('cheesecake') ||
+    name.includes('pastry') ||
+    cat.includes('dessert')
+  ) {
+    return menuDessertImg;
+  }
+
+  if (
+    name.includes('croissant') ||
+    name.includes('bagel') ||
+    name.includes('danish') ||
+    name.includes('puff') ||
+    cat.includes('bakery')
+  ) {
+    return menuBakeryImg;
+  }
+
   if (
     text.includes('coffee') ||
+    text.includes('flat white') ||
     text.includes('latte') ||
     text.includes('cappuccino') ||
     text.includes('espresso') ||
-    text.includes('brew') ||
     text.includes('americano') ||
-    text.includes('shake') ||
-    text.includes('drink') ||
-    text.includes('beverage') ||
-    text.includes('mojito') ||
+    text.includes('mocha') ||
+    text.includes('macchiato') ||
+    text.includes('brew') ||
     text.includes('tea') ||
     text.includes('chai') ||
-    text.includes('frappe')
+    text.includes('drink') ||
+    text.includes('beverage')
   ) {
     return cafeMenuCoffeeImg;
   }
+
   return cafeMenuFoodImg;
 }
